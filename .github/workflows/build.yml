@@ -1,0 +1,70 @@
+name: Build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip if project is zipped
+        run: |
+          if [ -z "$(find . -name build.gradle -not -path './.git/*' | head -n 1)" ]; then
+            pick=""
+            for z in $(find . -maxdepth 2 -name '*.zip' -not -path './.git/*'); do
+              if unzip -l "$z" | grep -q "settings.gradle"; then pick="$z"; break; fi
+              [ -z "$pick" ] && pick="$z"
+            done
+            if [ -n "$pick" ]; then
+              echo "Unzipping $pick"
+              mkdir -p _project
+              unzip -q "$pick" -d _project || true
+              chmod -R u+rwX,go+rX _project
+            fi
+          fi
+
+      - name: Find project folder
+        id: find
+        run: |
+          f=$(find . -name build.gradle -not -path "./.git/*" | head -n 1)
+          if [ -z "$f" ]; then
+            echo "build.gradle NOT FOUND in repo"
+            ls -la
+            exit 1
+          fi
+          echo "Found: $f"
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare gradlew
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: |
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+
+      - name: Build
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: ./gradlew build --no-daemon --stacktrace
+
+      - name: Upload mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickClient-Fabric
+          path: |
+            ${{ steps.find.outputs.dir }}/build/libs/*.jar
+            !${{ steps.find.outputs.dir }}/build/libs/*-sources.jar
+          if-no-files-found: error
