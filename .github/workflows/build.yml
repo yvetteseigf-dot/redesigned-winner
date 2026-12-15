@@ -13,20 +13,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Unzip if project is zipped
+      - name: Unzip 67677676hsjx
+        shell: bash
         run: |
           if [ -z "$(find . -name build.gradle -not -path './.git/*' | head -n 1)" ]; then
-            pick=""
-            for z in $(find . -maxdepth 2 -name '*.zip' -not -path './.git/*'); do
-              if unzip -l "$z" | grep -q "settings.gradle"; then pick="$z"; break; fi
-              [ -z "$pick" ] && pick="$z"
-            done
-            if [ -n "$pick" ]; then
-              echo "Unzipping $pick"
-              mkdir -p _project
-              unzip -q "$pick" -d _project || true
-              chmod -R u+rwX,go+rX _project
+            z=$(find . -maxdepth 2 -type f -name '67677676hsjx*' -not -path './.git/*' | head -n 1)
+            if [ -z "$z" ]; then
+              echo "67677676hsjx not found"
+              ls -la
+              exit 1
             fi
+            echo "Unzipping $z"
+            mkdir -p _project
+            unzip -q "$z" -d _project || true
+            chmod -R u+rwX,go+rX _project
           fi
 
       - name: Find project folder
